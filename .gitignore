@@ -38,6 +38,10 @@ project.lock.json
 secrets.json
 appsettings.*.local.json
 
+# Claude Code: personal settings and local state (settings.json is shared and IS committed)
+.claude/settings.local.json
+.claude/*.local.*
+
 # OS
 Thumbs.db
 Desktop.ini
