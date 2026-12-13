@@ -37,3 +37,31 @@ public sealed record NoteResult(
     string? DatabaseNote,
     [property: Description("SQL statements executed for this request.")]
     int QueryCount);
+
+public sealed record BulkNoteRequest(
+    [property: Description("Customer name. Every order of this customer gets the note. Example: Lin Roasters.")]
+    string Customer,
+    [property: Description("Replacement note. Empty is allowed.")]
+    string Note);
+
+public sealed record BulkNoteResult(
+    [property: Description("Rows the single UPDATE statement changed, as reported by the database.")]
+    int RowsAffected,
+    [property: Description("Entities in the change tracker after the update. ExecuteUpdate loads none, so this is 0.")]
+    int TrackedEntities,
+    [property: Description("SQL statements executed for this request. ExecuteUpdate sends one.")]
+    int QueryCount);
+
+public sealed record VersionedNoteRequest(
+    [property: Description("Replacement note. Empty is allowed.")]
+    string Note,
+    [property: Description("Version the client read. The update succeeds only if the stored version still matches.")]
+    int Version);
+
+public sealed record VersionedNoteResult(
+    [property: Description("Note currently stored for the order.")]
+    string? DatabaseNote,
+    [property: Description("Stored version after the update. Send it with the next PUT.")]
+    int Version,
+    [property: Description("SQL statements executed for this request.")]
+    int QueryCount);

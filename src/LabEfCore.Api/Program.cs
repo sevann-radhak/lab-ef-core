@@ -28,6 +28,8 @@ builder.Services.AddOpenApi(options =>
             GET /orders/composed keeps Where on IQueryable, so the filter is SQL. GET /orders/in-memory executes first and filters the List in the process. Pass customer, for example Ada Bakery.
 
             A tracked note update is persisted. A note update loaded with AsNoTracking is not.
+
+            POST /orders/notes/bulk updates every order of a customer with one ExecuteUpdate statement and tracks nothing. PUT /orders/{id}/note uses Version as an optimistic concurrency token and returns 409 when the version is stale.
             """;
         return Task.CompletedTask;
     });

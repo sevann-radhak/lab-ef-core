@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 
 namespace LabEfCore.Api.Data;
 
@@ -16,6 +17,11 @@ public sealed class Order
     public Customer Customer { get; set; } = null!;
     public string Number { get; set; } = "";
     public string? Note { get; set; }
+
+    // SQLite has no rowversion. This int is the optimistic concurrency token:
+    // every UPDATE carries "WHERE Version = @original" and SalesDbContext bumps it on save.
+    public int Version { get; set; }
+
     public List<OrderLine> Lines { get; set; } = [];
 }
 
@@ -34,28 +40,54 @@ public sealed class SalesDbContext(DbContextOptions<SalesDbContext> options) : D
     public DbSet<Order> Orders => Set<Order>();
     public DbSet<OrderLine> OrderLines => Set<OrderLine>();
 
+    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    {
+        BumpOrderVersions();
+        return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    {
+        BumpOrderVersions();
+        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+    }
+
+    // One place for the rule, so no handler can forget it. The new value is computed from the
+    // ORIGINAL value, which is also what goes into the WHERE clause. A handler that sets the
+    // original value to the version the client sent gets a conflict when that version is stale.
+    // ExecuteUpdate does not pass through here: it must set Version itself.
+    private void BumpOrderVersions()
+    {
+        foreach (EntityEntry<Order> entry in ChangeTracker.Entries<Order>().Where(item => item.State == EntityState.Modified))
+        {
+            PropertyEntry<Order, int> version = entry.Property(item => item.Version);
+            version.CurrentValue = version.OriginalValue + 1;
+        }
+    }
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
-        modelBuilder.Entity<Customer>(customer =>
+        _ = modelBuilder.Entity<Customer>(customer =>
         {
-            customer.Property(item => item.Name).HasMaxLength(120).IsRequired();
+            _ = customer.Property(item => item.Name).HasMaxLength(120).IsRequired();
         });
 
-        modelBuilder.Entity<Order>(order =>
+        _ = modelBuilder.Entity<Order>(order =>
         {
-            order.Property(item => item.Number).HasMaxLength(32).IsRequired();
-            order.HasIndex(item => item.Number).IsUnique();
-            order.HasOne(item => item.Customer)
+            _ = order.Property(item => item.Number).HasMaxLength(32).IsRequired();
+            _ = order.HasIndex(item => item.Number).IsUnique();
+            _ = order.Property(item => item.Version).IsConcurrencyToken();
+            _ = order.HasOne(item => item.Customer)
                 .WithMany(customer => customer.Orders)
                 .HasForeignKey(item => item.CustomerId);
-            order.HasMany(item => item.Lines)
+            _ = order.HasMany(item => item.Lines)
                 .WithOne(line => line.Order)
                 .HasForeignKey(line => line.OrderId);
         });
 
-        modelBuilder.Entity<OrderLine>(line =>
+        _ = modelBuilder.Entity<OrderLine>(line =>
         {
-            line.Property(item => item.Sku).HasMaxLength(40).IsRequired();
+            _ = line.Property(item => item.Sku).HasMaxLength(40).IsRequired();
         });
     }
 }
